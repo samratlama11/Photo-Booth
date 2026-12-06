@@ -1,0 +1,114 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Our Little Love Booth</title>
+<script src="https://unpkg.com/peerjs@1.5.4/dist/peerjs.min.js"></script>
+<style>
+:root{--cream:#fff8ed;--paper:#f4e6d2;--ink:#4b302b;--rose:#b65d62;--muted:#8b7165}
+*{box-sizing:border-box}body{margin:0;background:var(--cream);color:var(--ink);font-family:Georgia,serif}
+header{text-align:center;padding:34px 16px 20px;background:linear-gradient(135deg,#f4e6d2,#fff8ed)}
+.kicker{letter-spacing:4px;text-transform:uppercase;color:var(--rose);font:11px Arial}
+h1{font-size:clamp(34px,6vw,58px);font-weight:normal;margin:10px 0 6px}.subtitle{color:var(--muted);font-style:italic}
+main{max-width:1050px;margin:auto;padding:20px}.panel{background:#fffdf8;border:1px solid #e8d5bd;border-radius:18px;padding:22px;margin:16px 0;box-shadow:0 8px 24px #65432b0d}
+h2{font-weight:normal;margin:0 0 14px;font-size:25px}label{display:block;font:12px Arial;color:var(--muted);margin:12px 0 6px}
+input{width:100%;padding:13px;border:1px solid #d9c4ab;border-radius:9px;background:#fffaf3;font:16px Georgia;color:var(--ink)}
+button{border:0;border-radius:999px;background:var(--rose);color:white;padding:12px 20px;font:14px Arial;cursor:pointer;margin:8px 6px 0 0}
+button.secondary{background:#ead9c5;color:var(--ink)}button:disabled{opacity:.45;cursor:not-allowed}
+.actions{display:flex;flex-wrap:wrap;gap:6px}.status{font:13px Arial;color:var(--muted);margin-top:12px;min-height:18px}
+.code{font:bold 27px Arial;letter-spacing:5px;color:var(--rose);padding:12px;background:#fff4e8;border-radius:10px;display:inline-block;margin:8px 0}
+.video-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:14px}.video-card{background:#2e2523;border-radius:14px;overflow:hidden;position:relative;min-height:190px}
+video{width:100%;height:100%;min-height:190px;object-fit:cover;display:block;transform:none!important}.video-label{position:absolute;left:12px;bottom:10px;background:#211916b8;color:white;padding:6px 10px;border-radius:20px;font:12px Arial}
+#photoCanvas{width:100%;max-width:720px;display:block;margin:14px auto;border:8px solid #f0dfca;background:#ead9c5}
+.gallery{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:12px}.gallery img{width:100%;border:5px solid white;box-shadow:0 3px 12px #0002}
+.counter{text-align:center;font-size:32px;color:var(--rose);padding:8px}.small{font:12px Arial;color:var(--muted);line-height:1.6}
+footer{text-align:center;padding:30px;color:var(--muted);font-style:italic}@media(max-width:650px){.video-grid{grid-template-columns:1fr}.panel{padding:17px}main{padding:12px}}
+</style></head>
+<body>
+<header><div class="kicker">A little place for the two of us</div><h1>Our Little Love Booth ♡</h1><div class="subtitle">Different places, one beautiful story.</div></header>
+<main>
+<section class="panel"><h2>♡ Your little love room</h2>
+<label for="yourName">Your name</label><input id="yourName" maxlength="24" placeholder="Enter your name">
+<div class="actions"><button id="createBtn">Create a room & get a code</button></div>
+<div id="roomInfo" hidden><div class="small">Share this room code with your partner:</div><div class="code" id="roomCode">----</div><button class="secondary" id="copyBtn">Copy room code</button></div>
+<label for="joinCode">Or enter your partner's room code</label><input id="joinCode" maxlength="32" placeholder="Enter room code">
+<div class="actions"><button id="joinBtn">Join room</button></div><div class="status" id="connectionStatus">Not connected yet.</div>
+<div class="small">Both people should open this website on their own devices. Allow camera and microphone access when asked.</div></section>
+<section class="panel"><h2>♡ Our video call</h2><div class="video-grid">
+<div class="video-card"><video id="localVideo" autoplay playsinline muted></video><span class="video-label" id="localLabel">You</span></div>
+<div class="video-card"><video id="remoteVideo" autoplay playsinline></video><span class="video-label" id="remoteLabel">Your person</span></div></div>
+<div class="actions"><button id="cameraBtn">Turn on camera & microphone</button><button class="secondary" id="muteBtn" disabled>Mute microphone</button><button class="secondary" id="cameraToggleBtn" disabled>Turn camera off</button><button class="secondary" id="endBtn" disabled>End call</button></div>
+<div class="status" id="mediaStatus">Camera is off.</div></section>
+<section class="panel"><h2>♡ Capture our moment</h2><p class="small">When both video feeds are visible, take a photo together. It appears in your gallery and can be downloaded.</p>
+<button id="captureBtn" disabled>Take our photo</button><button class="secondary" id="saveGalleryBtn" disabled>Save to device gallery</button><button class="secondary" id="downloadBtn" disabled>Download latest photo</button>
+<canvas id="photoCanvas" width="1200" height="720"></canvas><div class="gallery" id="gallery"></div></section>
+<section class="panel"><h2>♡ Our anniversary</h2><label for="anniversaryDate">The day our story began</label><input id="anniversaryDate" type="date"><div class="counter" id="dayCounter">Choose your date ♡</div><p class="small" style="text-align:center">Every day with you is my favourite day.</p></section>
+<section class="panel"><h2>♡ A little message for you</h2><p style="font-size:19px;line-height:1.6;font-style:italic">“Distance means so little when someone means so much. Until I can hold your hand, let's keep making little memories like this.”</p></section>
+</main><footer>Made with love, for two hearts in two places ♡</footer>
+<script>
+(()=> {
+const $=id=>document.getElementById(id);let peer=null,localStream=null,currentCall=null,dataConn=null,latestPhoto=null,myName='',partnerName='Your person',isMuted=false,cameraOff=false;
+function status(s){$('connectionStatus').textContent=s}function mediaStatus(s){$('mediaStatus').textContent=s}
+function makeCode(){const chars='ABCDEFGHJKLMNPQRSTUVWXYZ23456789';let s='';for(let i=0;i<6;i++)s+=chars[Math.floor(Math.random()*chars.length)];return s}
+function safeName(){return $('yourName').value.trim().slice(0,24)}
+async function getMedia(){
+ if(localStream)return localStream;
+ if(!navigator.mediaDevices?.getUserMedia)throw Error('Camera needs HTTPS or localhost. Do not open the file directly.');
+ localStream=await navigator.mediaDevices.getUserMedia({
+  video:{facingMode:{ideal:'user'},width:{ideal:1280},height:{ideal:720}},
+  audio:{echoCancellation:true,noiseSuppression:true,autoGainControl:true}
+ });
+ const v=$('localVideo');v.srcObject=localStream;v.muted=true;v.playsInline=true;v.style.transform='none';
+ try{await v.play()}catch(e){}
+ $('localLabel').textContent=myName||'You';$('muteBtn').disabled=false;$('cameraToggleBtn').disabled=false;
+ mediaStatus('Camera and microphone are on.');return localStream
+}
+function bindCall(call){
+ call.on('stream',async stream=>{
+  const v=$('remoteVideo');v.srcObject=stream;v.muted=false;v.volume=1;v.playsInline=true;
+  try{await v.play()}catch(e){status('Connected. Tap your partner’s video once if you cannot hear them.')}
+  $('captureBtn').disabled=false;$('endBtn').disabled=false;
+  status('Connected! Both of you should now see and hear each other ♡');mediaStatus('Live video and two-way audio are connected.')
+ });
+ call.on('close',()=>{$('remoteVideo').srcObject=null;$('captureBtn').disabled=true;$('endBtn').disabled=true;status('The video call ended.')});
+ call.on('error',e=>status('Video call error: '+e.message))
+}
+function wireDataConnection(conn){
+ dataConn=conn;
+ conn.on('data',d=>{if(d?.type==='hello'){partnerName=String(d.name||'Your person').slice(0,24);$('remoteLabel').textContent=partnerName;status(partnerName+' joined. Connecting video…')}});
+ conn.on('open',()=>conn.send({type:'hello',name:myName}));
+}
+function setupPeer(p){
+p.on('open',id=>{status('Your room is ready. Share the code with your partner.');$('roomCode').textContent=id;$('roomInfo').hidden=false});
+p.on('connection',wireDataConnection);
+p.on('call',async call=>{try{const stream=await getMedia();currentCall=call;call.answer(stream);bindCall(call)}catch(e){status('Could not answer call: '+e.message)}});
+p.on('error',e=>status('Connection error: '+e.type+'. Check the code and try again.'));
+p.on('disconnected',()=>status('Connection service lost. Refresh and try again.'));
+}
+$('createBtn').onclick=async()=>{myName=safeName();if(!myName){status('Please enter your name first.');return}if(peer)peer.destroy();try{await getMedia();peer=new Peer('love-'+makeCode().toLowerCase());setupPeer(peer);status('Creating your room…')}catch(e){status(e.message)}};
+$('joinBtn').onclick=async()=>{myName=safeName();const code=$('joinCode').value.trim().toLowerCase();if(!myName){status('Please enter your name first.');return}if(!code){status('Enter the room code your partner shared.');return}if(peer)peer.destroy();try{const stream=await getMedia();peer=new Peer();setupPeer(peer);peer.on('open',()=>{const conn=peer.connect(code,{reliable:true});wireDataConnection(conn);conn.on('open',()=>{status('Room found. Starting video call…');currentCall=peer.call(code,stream);bindCall(currentCall)});conn.on('error',()=>status('Could not join. Check the code and ask your partner to create a new room.'))});status('Joining your partner’s room…')}catch(e){status(e.message)}};
+$('copyBtn').onclick=async()=>{try{await navigator.clipboard.writeText($('roomCode').textContent);$('copyBtn').textContent='Copied!'}catch(e){status('Copy the room code manually: '+$('roomCode').textContent)}};
+$('cameraBtn').onclick=async()=>{try{await getMedia()}catch(e){mediaStatus(e.message)}};
+$('muteBtn').onclick=()=>{if(!localStream)return;isMuted=!isMuted;localStream.getAudioTracks().forEach(t=>t.enabled=!isMuted);$('muteBtn').textContent=isMuted?'Unmute microphone':'Mute microphone'};
+$('cameraToggleBtn').onclick=()=>{if(!localStream)return;cameraOff=!cameraOff;localStream.getVideoTracks().forEach(t=>t.enabled=!cameraOff);$('cameraToggleBtn').textContent=cameraOff?'Turn camera on':'Turn camera off';mediaStatus(cameraOff?'Your camera is off.':'Your camera is on.')};
+$('endBtn').onclick=()=>{if(currentCall)currentCall.close();currentCall=null;$('remoteVideo').srcObject=null;$('captureBtn').disabled=true;$('endBtn').disabled=true;status('Call ended.')};
+function drawCover(ctx,v,x,y,w,h,placeholder){if(v&&v.readyState>=2&&v.videoWidth){const scale=Math.max(w/v.videoWidth,h/v.videoHeight),sw=w/scale,sh=h/scale;ctx.drawImage(v,(v.videoWidth-sw)/2,(v.videoHeight-sh)/2,sw,sh,x,y,w,h)}else{ctx.fillStyle='#ead9c5';ctx.fillRect(x,y,w,h);ctx.fillStyle='#8b7165';ctx.font='28px Georgia';ctx.textAlign='center';ctx.fillText(placeholder,x+w/2,y+h/2)}}
+$('captureBtn').onclick=()=>{const c=$('photoCanvas'),ctx=c.getContext('2d');ctx.fillStyle='#f7ead8';ctx.fillRect(0,0,c.width,c.height);drawCover(ctx,$('localVideo'),25,25,565,570,myName||'You');drawCover(ctx,$('remoteVideo'),610,25,565,570,partnerName);ctx.fillStyle='#5a3933';ctx.textAlign='center';ctx.font='italic 38px Georgia';ctx.fillText('Our Little Love Booth ♡',600,660);ctx.font='20px Georgia';ctx.fillText(new Date().toLocaleDateString(),600,695);latestPhoto=c.toDataURL('image/jpeg',.92);$('downloadBtn').disabled=false;$('saveGalleryBtn').disabled=false;const img=document.createElement('img');img.src=latestPhoto;img.alt='Our saved photo';$('gallery').prepend(img)};
+function downloadLatestPhoto(){if(!latestPhoto)return;const a=document.createElement('a');a.href=latestPhoto;a.download='our-love-booth-'+Date.now()+'.jpg';document.body.appendChild(a);a.click();a.remove()}
+$('downloadBtn').onclick=downloadLatestPhoto;
+$('saveGalleryBtn').onclick=async()=>{
+ if(!latestPhoto)return;
+ try{
+  const blob=await (await fetch(latestPhoto)).blob();
+  const file=new File([blob],'our-love-booth-'+Date.now()+'.jpg',{type:'image/jpeg'});
+  if(navigator.canShare&&navigator.canShare({files:[file]})&&navigator.share){
+   await navigator.share({files:[file],title:'Our Love Booth photo',text:'A little memory together ♡'});
+   mediaStatus('Choose Save Image or Photos/Gallery in your device share menu.');
+  }else{downloadLatestPhoto();mediaStatus('Photo downloaded. Your browser may save it in Downloads first.')}
+ }catch(e){if(e.name!=='AbortError'){downloadLatestPhoto();mediaStatus('Download started. Check your Downloads folder.')}}
+};
+function updateCounter(){const val=$('anniversaryDate').value;if(!val){$('dayCounter').textContent='Choose your date ♡';return}const start=new Date(val+'T00:00:00'),today=new Date();today.setHours(0,0,0,0);if(start>today){$('dayCounter').textContent='Your date is in the future ♡';return}$('dayCounter').textContent=Math.floor((today-start)/86400000)+' days together ♡'}
+$('anniversaryDate').addEventListener('change',updateCounter);
+window.addEventListener('beforeunload',()=>{if(currentCall)currentCall.close();if(peer)peer.destroy();if(localStream)localStream.getTracks().forEach(t=>t.stop())});
+})();
+</script></body></html>
